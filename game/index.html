@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollowbrook Garden — a gardening game</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #2e4a2f;
+    color: #243020;
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+  }
+  #app { width: 1280px; margin: 0 auto; padding: 10px 12px 12px; }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    background: #f6efdc; border-radius: 12px; padding: 8px 16px;
+    box-shadow: 0 2px 0 rgba(0,0,0,0.25);
+  }
+  header h1 { margin: 0; font-size: 24px; color: #3c5a2e; white-space: nowrap; }
+  header h1 small { display: block; font-size: 12px; color: #7a7a5a; font-weight: normal; }
+  #season-box { flex: 1; min-width: 0; }
+  #season-name { font-weight: bold; font-size: 17px; color: #3c5a2e; }
+  #day-dots { display: flex; gap: 5px; margin-top: 4px; }
+  .dot-day {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #d8cdb2; border: 2px solid #b3a67f; display: inline-block;
+  }
+  .dot-day.done { background: #8fbf6a; border-color: #5d8a42; }
+  .dot-day.today { background: #ffd94d; border-color: #c98f1b; outline: 2px solid #fff3b0; }
+  #weather { font-size: 15px; font-weight: bold; color: #4a6a8a; white-space: nowrap; }
+  #coins, #score {
+    font-size: 17px; font-weight: bold; color: #7a5a12; white-space: nowrap;
+    background: #fff8dc; border-radius: 8px; padding: 5px 10px;
+  }
+  #score { color: #3c5a2e; }
+  #day-label { font-size: 12px; color: #7a5a12; text-align: right; max-width: 190px; }
+  #main-row { display: flex; gap: 12px; margin-top: 12px; }
+  #stage { position: relative; flex: 0 0 960px; }
+  #garden {
+    display: block; width: 960px; height: 600px;
+    border-radius: 12px; box-shadow: 0 3px 0 rgba(0,0,0,0.3);
+    cursor: crosshair; background: #bfe8c9;
+  }
+  .overlay {
+    position: absolute; inset: 0; border-radius: 12px;
+    background: rgba(30, 50, 30, 0.72); color: #fff8e6;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 30px; z-index: 5;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h2 { margin: 0 0 8px; font-size: 40px; color: #ffd94d; }
+  .overlay p { margin: 6px 0; font-size: 17px; max-width: 620px; line-height: 1.5; }
+  .overlay button, #end-day {
+    margin-top: 14px; font-size: 19px; font-weight: bold; cursor: pointer;
+    background: #ffd94d; color: #5a3d00; border: none; border-radius: 10px;
+    padding: 12px 26px; box-shadow: 0 3px 0 #c98f1b;
+  }
+  .overlay button:hover, #end-day:hover { background: #ffe27a; }
+  #end-day:disabled { background: #c9c2a8; color: #7a7a6a; box-shadow: none; cursor: default; }
+  #toast {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    background: rgba(30, 50, 30, 0.88); color: #fff8e6; border-radius: 8px;
+    padding: 8px 16px; font-size: 15px; opacity: 0; transition: opacity 0.25s; z-index: 4;
+    pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+  #side {
+    flex: 1; min-width: 0; background: #f6efdc; border-radius: 12px;
+    padding: 10px 12px; box-shadow: 0 2px 0 rgba(0,0,0,0.25);
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  #side h2 { margin: 0; font-size: 15px; color: #3c5a2e; border-bottom: 2px solid #d8cdb2; padding-bottom: 3px; }
+  #tools { display: flex; flex-direction: column; gap: 6px; }
+  .tool {
+    text-align: left; font-size: 13px; cursor: pointer;
+    background: #fffdf4; border: 2px solid #d8cdb2; border-radius: 8px; padding: 4px 8px;
+    color: #243020; font-family: inherit;
+  }
+  .tool b {
+    display: inline-block; min-width: 18px; background: #3c5a2e; color: #fff;
+    border-radius: 5px; text-align: center; margin-right: 6px; padding: 1px 0;
+  }
+  .tool span { display: block; font-size: 11px; color: #7a7a5a; margin-top: 1px; }
+  .tool.active { border-color: #e0a81c; background: #fff3c4; box-shadow: 0 0 0 2px #ffd94d; }
+  .seed-row {
+    display: flex; align-items: center; gap: 6px; padding: 3px 2px;
+    border-bottom: 1px solid #e8dfc6; font-size: 12px;
+  }
+  .seed-row.picked { background: #fff3c4; border-radius: 6px; }
+  .seed-pick {
+    flex: 1; text-align: left; cursor: pointer; background: none; border: none;
+    font-size: 13px; font-family: inherit; color: #243020; padding: 2px 4px;
+  }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .seed-count { color: #7a7a5a; font-size: 11px; margin-left: 5px; }
+  .seed-meta { color: #7a5a12; font-size: 11px; white-space: nowrap; }
+  .buy {
+    cursor: pointer; font-size: 12px; background: #8fbf6a; color: #fff; border: none;
+    border-radius: 6px; padding: 4px 8px; font-family: inherit; white-space: nowrap;
+  }
+  .buy:hover { background: #7aab58; }
+  .basket-row { font-size: 13px; padding: 3px 2px; }
+  .basket-row b { float: right; }
+  .basket-empty { font-size: 12px; color: #7a7a5a; font-style: italic; }
+  #garden-log { font-size: 11px; color: #5a6a4a; line-height: 1.4; min-height: 36px; }
+  #garden-log div::before { content: "🌱 "; }
+  #controls { display: flex; gap: 8px; align-items: center; margin-top: auto; flex-wrap: wrap; }
+  #controls button {
+    cursor: pointer; font-size: 13px; background: #fffdf4; border: 2px solid #d8cdb2;
+    border-radius: 8px; padding: 6px 10px; font-family: inherit; color: #243020;
+  }
+  #controls button:hover { background: #fff3c4; }
+  #end-day { margin: 0; font-size: 15px; padding: 8px 16px; }
+  #status-line { font-size: 12px; color: #7a7a5a; width: 100%; }
+  footer { margin-top: 10px; color: #cfe3c2; font-size: 13px; text-align: center; }
+  footer b { color: #ffd94d; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🌻 Hollowbrook Garden<small>Pip's little walled garden</small></h1>
+    <div id="season-box">
+      <div id="season-name">Spring · Day 1/10</div>
+      <div id="day-dots"></div>
+    </div>
+    <div id="weather">☀ Sunny</div>
+    <div id="coins">🪙 40</div>
+    <div id="score">Score 0</div>
+    <div id="day-label">Star crop: Ember Radish pays double</div>
+  </header>
+
+  <div id="main-row">
+    <div id="stage">
+      <canvas id="garden" width="960" height="600"></canvas>
+      <div id="toast"></div>
+      <div id="title-overlay" class="overlay">
+        <h2>🌻 Hollowbrook Garden</h2>
+        <p>You are <b>Pip</b>, keeper of a small walled garden. Till the beds, plant
+        seeds, water them with your can, and pick each crop when it is ready.</p>
+        <p>Water carries between days — a thirsty crop will not grow. Rain waters
+        everything for free. Each season rewards one star crop at double price.</p>
+        <p>Click a plot to use your tool · <b>1–5</b> tools · <b>N</b> end day ·
+        <b>P</b> pause · <b>M</b> sound · <b>R</b> restart</p>
+        <button id="start-btn">Start gardening</button>
+      </div>
+      <div id="end-overlay" class="overlay hidden">
+        <h2>🍂 The year is done</h2>
+        <p>Hollowbrook's beds rest under the first frost. Here is your year:</p>
+        <div id="end-stats"></div>
+        <button id="again-btn">Garden another year</button>
+      </div>
+    </div>
+
+    <aside id="side">
+      <h2>🧰 Tools</h2>
+      <div id="tools"></div>
+      <h2>🌰 Seeds — click to plant</h2>
+      <div id="seeds"></div>
+      <h2>🧺 Harvest basket</h2>
+      <div id="basket"></div>
+      <h2>📖 Garden notes</h2>
+      <div id="garden-log"></div>
+      <div id="controls">
+        <button id="end-day">🌙 End day (N)</button>
+        <button id="pause-btn">⏸ Pause (P)</button>
+        <button id="mute-btn">🔊 Sound (M)</button>
+        <button id="restart-btn">↺ Restart (R)</button>
+        <div id="status-line"></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    Watered crops grow overnight · dry soil stalls them · rain is free water ·
+    weeds block planting · aphids stall a crop until shooed · the <b>★ star crop</b> pays double all season.
+  </footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
